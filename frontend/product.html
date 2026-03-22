@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Detail — Digital Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .product-detail-layout {
+            max-width: 900px;
+            margin: 3rem auto;
+            padding: 0 1.5rem;
+        }
+        .product-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 2rem;
+            align-items: start;
+        }
+        .product-detail-main {
+            background: var(--dark-card);
+            border: 1px solid rgba(108,71,255,0.15);
+            border-radius: 16px;
+            padding: 2rem;
+        }
+        .product-detail-sidebar {
+            background: var(--dark-card);
+            border: 1px solid rgba(108,71,255,0.25);
+            border-radius: 16px;
+            padding: 1.75rem;
+            position: sticky;
+            top: 84px;
+        }
+        .product-type-large {
+            width: 72px;
+            height: 72px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            margin-bottom: 1.5rem;
+        }
+        .product-features {
+            list-style: none;
+            margin: 1.5rem 0;
+        }
+        .product-features li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            color: var(--light);
+            font-size: 0.9rem;
+        }
+        .product-features li:last-child { border-bottom: none; }
+        @media (max-width: 700px) {
+            .product-detail-grid { grid-template-columns: 1fr; }
+            .product-detail-sidebar { position: static; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">🛍️ <span>Pratik's</span> Market</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Products</a></li>
+            <li><a href="dashboard.html">My Dashboard</a></li>
+            <li id="nav-admin-link" class="hidden"><a href="admin.html">Admin</a></li>
+        </ul>
+        <div class="nav-user">
+            <div id="nav-auth" class="d-flex gap-1">
+                <a href="login.html" class="btn btn-outline btn-sm">Login</a>
+                <a href="register.html" class="btn btn-primary btn-sm">Sign Up</a>
+            </div>
+            <div id="nav-user" class="d-flex align-center gap-2 hidden">
+                <span class="nav-user-name" id="nav-user-name"></span>
+                <button class="btn btn-outline btn-sm" onclick="Auth.logout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Breadcrumb -->
+    <div style="max-width:900px;margin:1.5rem auto;padding:0 1.5rem">
+        <a href="index.html" style="color:var(--text-muted);text-decoration:none;font-size:0.9rem">← Back to Products</a>
+    </div>
+
+    <!-- Loading State -->
+    <div id="page-loading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Loading product...</p>
+    </div>
+
+    <!-- Product Not Found -->
+    <div id="not-found" class="hidden" style="text-align:center;padding:4rem">
+        <div style="font-size:4rem">😕</div>
+        <h2 style="margin:1rem 0">Product Not Found</h2>
+        <a href="index.html" class="btn btn-primary mt-2">Browse Products</a>
+    </div>
+
+    <!-- Product Detail Layout -->
+    <div id="product-content" class="product-detail-layout hidden">
+        <div class="product-detail-grid">
+
+            <!-- LEFT: Main content -->
+            <div class="product-detail-main">
+                <div id="product-icon-large" class="product-type-large"></div>
+                <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem">
+                    <span id="product-badge" class="product-type-badge"></span>
+                    <span style="color:var(--text-muted);font-size:0.85rem">Digital Product</span>
+                </div>
+                <h1 id="product-name" style="font-size:1.8rem;font-weight:800;color:var(--white);margin-bottom:1rem"></h1>
+                <p id="product-description"
+                   style="color:var(--text-muted);line-height:1.8;font-size:1rem;margin-bottom:1.5rem"></p>
+
+                <h3 style="font-weight:700;margin-bottom:1rem;font-size:1rem">What you get:</h3>
+                <ul class="product-features" id="product-features"></ul>
+            </div>
+
+            <!-- RIGHT: Purchase Sidebar -->
+            <div class="product-detail-sidebar">
+                <!-- Pricing -->
+                <div id="pricing-block" style="margin-bottom:1.5rem"></div>
+
+                <!-- Buy Section (shown if not purchased) -->
+                <div id="buy-section">
+                    <!-- Coupon code input -->
+                    <div style="margin-bottom:1rem">
+                        <div style="display:flex;gap:0.5rem">
+                            <input type="text" id="coupon-input" placeholder="Coupon code"
+                                style="flex:1;background:var(--dark-input);border:1px solid rgba(108,71,255,0.3);
+                                       border-radius:8px;padding:0.6rem 0.75rem;color:var(--white);font-size:0.875rem;outline:none">
+                            <button onclick="applyCoupon()"
+                                style="background:rgba(108,71,255,0.2);border:1px solid rgba(108,71,255,0.4);
+                                       color:var(--primary-light);border-radius:8px;padding:0.6rem 0.9rem;
+                                       cursor:pointer;font-size:0.875rem;white-space:nowrap">
+                                Apply
+                            </button>
+                        </div>
+                        <div id="coupon-msg" style="font-size:0.8rem;margin-top:0.4rem"></div>
+                    </div>
+
+                    <button id="buy-btn" class="btn btn-primary w-100 btn-lg"
+                            onclick="initiatePayment(currentProductId)"
+                            style="font-size:1rem;padding:1rem 1.5rem">
+                        🛒 Buy Now — Pay Securely
+                    </button>
+                    <div style="margin-top:0.75rem;text-align:center">
+                        <img src="https://razorpay.com/assets/razorpay-glyph.svg"
+                             alt="Razorpay" style="height:18px;opacity:0.6;margin-right:4px;vertical-align:middle">
+                        <span style="font-size:0.78rem;color:var(--text-muted)">Secured by Razorpay</span>
+                    </div>
+                    <div style="margin-top:1rem;font-size:0.82rem;color:var(--text-muted);text-align:center">
+                        ✅ Instant access after payment<br>
+                        🔒 100% secure checkout<br>
+                        📧 Purchase confirmation by email
+                    </div>
+                </div>
+
+                <!-- Access Section (shown after purchase) -->
+                <div id="access-section" class="hidden">
+                    <div class="alert alert-success" style="display:flex">
+                        🎉 You own this product!
+                    </div>
+                    <!-- PDF Download Button -->
+                    <a id="download-link" href="#" class="btn btn-success w-100 btn-lg hidden"
+                       style="font-size:1rem;padding:1rem 1.5rem">
+                        ⬇️ Download PDF
+                    </a>
+                    <!-- Chatbot Access Button -->
+                    <a id="chatbot-link" href="#" target="_blank"
+                       class="btn btn-primary w-100 btn-lg hidden"
+                       style="font-size:1rem;padding:1rem 1.5rem">
+                        🤖 Access Chatbot
+                    </a>
+                </div>
+
+                <hr style="border-color:rgba(255,255,255,0.08);margin:1.5rem 0">
+
+                <div style="font-size:0.8rem;color:var(--text-muted)">
+                    <div style="margin-bottom:0.4rem">💳 UPI, Cards, Net Banking, Wallets</div>
+                    <div style="margin-bottom:0.4rem">🔄 EMI options available</div>
+                    <div>📞 Support: admin@demo.com</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <footer class="footer" style="margin-top:3rem">
+        <p>© 2024 Pratik's Digital Marketplace</p>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script src="js/payment.js"></script>
+    <script>
+        updateNavbar();
+
+        let currentProductId = null;
+        let appliedCouponCode = null;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const productId = urlParams.get('id');
+        const autoBuy   = urlParams.get('buy') === '1';
+
+        if (!productId) {
+            document.getElementById('page-loading').classList.add('hidden');
+            document.getElementById('not-found').classList.remove('hidden');
+        } else {
+            loadProductDetail(productId);
+        }
+
+        async function loadProductDetail(id) {
+            try {
+                // Load product data and whether user already owns it — in parallel
+                const [productData, userPurchases] = await Promise.all([
+                    fetchProduct(id),
+                    Auth.isLoggedIn()
+                        ? fetch(API_BASE + '/payment/purchases', { headers: Auth.headers() }).then(r => r.json())
+                        : Promise.resolve({ success: false, purchases: [] })
+                ]);
+
+                document.getElementById('page-loading').classList.add('hidden');
+
+                if (!productData) {
+                    document.getElementById('not-found').classList.remove('hidden');
+                    return;
+                }
+
+                currentProductId   = productData.id;
+                document.title     = productData.name + ' — Pratik\'s Market';
+
+                // Icon & badge
+                const isP    = productData.type === 'PDF';
+                const iconEl = document.getElementById('product-icon-large');
+                iconEl.textContent  = isP ? '📄' : '🤖';
+                iconEl.style.background = isP ? 'rgba(220,53,69,0.2)' : 'rgba(108,71,255,0.2)';
+
+                const badge    = document.getElementById('product-badge');
+                badge.textContent = isP ? 'PDF' : 'Chatbot';
+                badge.className   = `product-type-badge ${isP ? 'badge-pdf' : 'badge-chatbot'}`;
+
+                document.getElementById('product-name').textContent        = productData.name;
+                document.getElementById('product-description').textContent = productData.description;
+
+                // Pricing block
+                const hasDiscount = productData.discount > 0;
+                document.getElementById('pricing-block').innerHTML = `
+                    <div style="font-size:2.2rem;font-weight:800;color:var(--white)" id="price-display">
+                        ${formatPrice(productData.finalPrice)}
+                    </div>
+                    ${hasDiscount ? `
+                    <div style="display:flex;align-items:center;gap:0.75rem;margin-top:0.25rem">
+                        <span style="color:var(--text-muted);text-decoration:line-through">${formatPrice(productData.price)}</span>
+                        <span class="discount-badge">${productData.discount}% OFF</span>
+                    </div>
+                    <div style="color:#4dda78;font-size:0.85rem;margin-top:0.25rem">
+                        You save ${formatPrice(productData.price - productData.finalPrice)}!
+                    </div>` : ''}
+                `;
+
+                // Features
+                const features = isP
+                    ? ['📥 Instant PDF download after purchase',
+                       '📖 Read on any device — phone, tablet, laptop',
+                       '🔄 Lifetime access — download anytime',
+                       '🌐 No internet needed after download',
+                       '💡 High-quality, professionally written content']
+                    : ['🔗 Instant chatbot access link after purchase',
+                       '💬 Chat without limits — 24/7 available',
+                       '🤖 Powered by latest AI technology',
+                       '📱 Works on any device or browser',
+                       '🔐 Personal access — tied to your account'];
+
+                document.getElementById('product-features').innerHTML =
+                    features.map(f => `<li><span>✓</span><span>${f}</span></li>`).join('');
+
+                document.getElementById('product-content').classList.remove('hidden');
+
+                // Check if already purchased — use /payment/purchases which covers both
+                // real purchases (purchases.xlsx) AND pre-seeded/granted products
+                const owned = userPurchases.success &&
+                    userPurchases.purchases.some(p => p.productId === productData.id);
+
+                if (owned) {
+                    // Find the purchase entry to get the download URL
+                    const purchase = userPurchases.purchases.find(p => p.productId === productData.id);
+                    showPurchasedState(productData, purchase);
+                } else if (autoBuy && Auth.isLoggedIn()) {
+                    setTimeout(() => initiatePayment(productData.id), 500);
+                }
+
+            } catch (err) {
+                console.error('Product load error:', err);
+                document.getElementById('page-loading').classList.add('hidden');
+                document.getElementById('not-found').classList.remove('hidden');
+            }
+        }
+
+        function showPurchasedState(product, purchase) {
+            document.getElementById('buy-section').classList.add('hidden');
+            const accessSection = document.getElementById('access-section');
+            accessSection.classList.remove('hidden');
+
+            if (product.type === 'PDF') {
+                const dlLink = document.getElementById('download-link');
+                dlLink.classList.remove('hidden');
+                const url = purchase && purchase.downloadUrl
+                    ? purchase.downloadUrl
+                    : `/api/products/download/${product.id}?userId=${Auth.getUserId()}`;
+                dlLink.onclick = (e) => {
+                    e.preventDefault();
+                    triggerDownload(url, product.name);
+                };
+            } else {
+                const chatbotLink = document.getElementById('chatbot-link');
+                chatbotLink.classList.remove('hidden');
+                chatbotLink.href = (purchase && purchase.chatbotUrl) || product.filePath || '#';
+            }
+        }
+
+        // Coupon logic
+        async function applyCoupon() {
+            const code = document.getElementById('coupon-input').value.trim();
+            const msgEl = document.getElementById('coupon-msg');
+            if (!code) { msgEl.style.color = '#ff6b7a'; msgEl.textContent = 'Enter a coupon code'; return; }
+
+            try {
+                const res = await fetch(API_BASE + '/payment/validate-coupon', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code })
+                }).then(r => r.json());
+
+                if (res.valid) {
+                    appliedCouponCode = code;
+                    msgEl.style.color = '#4dda78';
+                    msgEl.textContent = '✅ ' + res.message;
+                    // Update displayed price
+                    const priceEl = document.getElementById('price-display');
+                    if (priceEl) {
+                        const orig = parseFloat(priceEl.textContent.replace(/[^\d.]/g, ''));
+                        const discounted = orig * (1 - res.discountPct / 100);
+                        priceEl.innerHTML = `${formatPrice(discounted)} <span style="font-size:1rem;color:#4dda78">(coupon applied)</span>`;
+                    }
+                } else {
+                    appliedCouponCode = null;
+                    msgEl.style.color = '#ff6b7a';
+                    msgEl.textContent = '❌ ' + res.message;
+                }
+            } catch(e) {
+                msgEl.style.color = '#ff6b7a';
+                msgEl.textContent = 'Could not validate coupon';
+            }
+        }
+
+        // Override initiatePayment to inject coupon code
+        const _origInitiatePayment = initiatePayment;
+        window.initiatePayment = async function(productId) {
+            if (appliedCouponCode) {
+                window._pendingCoupon = appliedCouponCode;
+            }
+            await _origInitiatePayment(productId);
+        };
+
+        // Helper: fetch-based download with Auth header
+        async function triggerDownload(url, filename) {
+            const baseUrl = isLocalDev ? 'http://localhost:9090' : '';
+            try {
+                const response = await fetch(baseUrl + url, {
+                    headers: { 'Authorization': 'Bearer ' + Auth.getToken() }
+                });
+                if (response.status === 401) { showToast('Session expired — please login again', 'error'); return; }
+                if (!response.ok) { showToast('Download failed (error ' + response.status + '). Try from your dashboard.', 'error'); return; }
+                const blob    = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const a       = document.createElement('a');
+                a.href        = blobUrl;
+                a.download    = filename.replace(/[^a-zA-Z0-9 ]/g, '_') + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(blobUrl);
+                showToast('Download started! ✅');
+            } catch (err) {
+                showToast('Network error — try from your dashboard.', 'error');
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>
+

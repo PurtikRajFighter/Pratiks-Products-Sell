@@ -1,0 +1,345 @@
+=============================================
+MANAGING PRODUCTS — Digital Marketplace
+=============================================
+This guide answers the most common questions about
+managing products, prices, files, and admin access.
+
+---------------------------------------------
+Q1. HOW DO I ADD NEW PRODUCTS?
+---------------------------------------------
+
+You have TWO ways to add a new product:
+
+── OPTION A: Admin Panel (Recommended, No Coding) ──
+
+1. Open the frontend in your browser and go to:
+     http://localhost:5500/admin.html
+
+2. Log in with your Admin account:
+     Email:    admin@demo.com
+     Password: admin123
+
+3. Click the "➕ Add Product" button at the top.
+
+4. Fill in the form:
+     • Name        — Product title shown to buyers
+     • Description — Short description of what they get
+     • Price       — Original price in INR (e.g. 999)
+     • Discount %  — e.g. 20 means 20% off (leave 0 for no discount)
+     • Type        — "PDF" (for downloadable files) or "CHATBOT" (for a link/URL)
+     • File Path   — For PDF: just the filename, e.g.  java_guide.pdf
+                     For CHATBOT: the full URL, e.g.  https://yoursite.com/chatbot
+
+5. Click "Save". The product is instantly live in the store.
+
+── OPTION B: Directly Edit the Excel File ──
+
+The product data is stored here:
+  backend/src/main/resources/excel/products.xlsx
+
+Open the file in Excel or Google Sheets and add a new row with these columns:
+  id | name | description | price | discount | finalPrice | type | filePath
+
+  • id        — Generate any unique string (e.g. prod-001)
+  • finalPrice — price − (price × discount / 100)
+
+⚠️  The Excel file is only read at startup, so you MUST restart the
+    backend server after editing it manually for changes to take effect.
+    The Admin Panel (Option A) updates live without a restart.
+
+
+---------------------------------------------
+Q2. HOW DO I CHANGE PRICES OR DISCOUNTS?
+---------------------------------------------
+
+── OPTION A: Admin Panel ──
+
+1. Go to  http://localhost:5500/admin.html  and log in as Admin.
+2. Find the product in the table and click "✏️ Edit".
+3. Update the "Price" and/or "Discount %" fields.
+   The final price is automatically recalculated as:
+     Final Price = Price − (Price × Discount / 100)
+4. Click "Save". Price changes go live immediately.
+
+Example:
+  Price = 1000, Discount = 25  →  Final Price = ₹750
+  Price = 1000, Discount = 0   →  Final Price = ₹1000 (no discount)
+
+── OPTION B: Edit products.xlsx ──
+
+1. Open  backend/src/main/resources/excel/products.xlsx
+2. Change the "price", "discount", and "finalPrice" columns for the product.
+3. Save the file, then restart the backend server.
+
+Note: The "finalPrice" column must be updated manually if you edit the
+Excel file directly — it is NOT auto-calculated in the spreadsheet.
+
+
+---------------------------------------------
+Q3. HOW DO I UPLOAD THE PDF FILES FOR DOWNLOAD?
+---------------------------------------------
+
+When a customer buys a PDF product, the backend serves the file from a
+specific folder. Here is how to add your actual PDF files:
+
+STEP 1 — Place your PDF in this folder:
+  backend/src/main/resources/products/
+
+  Example:
+    backend/src/main/resources/products/java_guide.pdf
+    backend/src/main/resources/products/uiux_masterclass.pdf
+
+STEP 2 — Make sure the product's "File Path" field matches the filename exactly.
+  In the Admin Panel (or products.xlsx), the "filePath" for a product
+  should be just the filename:
+    ✅  java_guide.pdf
+    ❌  /some/full/path/java_guide.pdf
+
+STEP 3 — Rebuild and restart the backend so the new file is included
+  in the packaged JAR (if you are running from the JAR):
+    cd backend
+    mvn clean package
+    java -jar target/digital-marketplace-1.0.0.jar
+
+  If you are running directly from IntelliJ or with  mvn spring-boot:run,
+  simply placing the file in the folder is enough — no restart needed.
+
+HOW THE DOWNLOAD WORKS:
+  • A customer can only download a PDF they have paid for.
+  • After a successful payment, the product ID is saved to their account.
+  • They click "Download" in their dashboard, and the backend checks
+    that the purchase exists before serving the file.
+  • The file is never directly accessible without authentication.
+
+FOR CHATBOT PRODUCTS:
+  • No file is needed. Just put the chatbot URL in the "filePath" field.
+  • After purchase, the user sees a "Visit" button that opens the URL.
+
+
+---------------------------------------------
+Q4. IS THERE A MASTER / ADMIN USER?
+---------------------------------------------
+
+YES. The system has a built-in ADMIN role with full management access.
+
+── Default Admin Credentials ──
+  Email:    admin@demo.com
+  Password: admin123
+  URL:      http://localhost:5500/admin.html
+
+  ⚠️  Change these before going live! (see "Changing Admin Password" below)
+
+── What the Admin can do ──
+
+  PRODUCTS
+  • Add new products (PDF or Chatbot)
+  • Edit name, description, price, discount, file path
+  • Delete products
+  • All changes go live immediately — no restart needed
+
+  SALES DASHBOARD (NEW)
+  • View total revenue, total sales, registered users count
+  • See sales breakdown per product (units sold + revenue)
+  • See last 10 purchases with buyer name, email, amount, payment ID
+
+  COUPON CODES (NEW)
+  • View all active coupons and their usage counts
+  • Create new coupon codes (code, discount %, max uses)
+  • Deactivate coupons without deleting them
+  • Default coupons seeded on startup:
+      WELCOME20 → 20% off, unlimited
+      LAUNCH50  → 50% off, max 100 uses
+      SAVE10    → 10% off, unlimited
+
+── Admin Panel URL ──
+  http://localhost:5500/admin.html
+
+  Regular users who try to access admin routes are blocked — the backend
+  checks the JWT token and rejects anyone whose role is not "ADMIN".
+
+── How to Access the Admin Panel ──
+  1. Go to http://localhost:5500/login.html
+  2. Login with admin@demo.com / admin123
+  3. After login, navigate to http://localhost:5500/admin.html
+     OR click "Admin" in the navbar (only visible to admin users)
+
+── How Admin is Different from a Regular User ──
+
+  Role "USER"   → Can browse, buy, and download their own purchases.
+  Role "ADMIN"  → Can do everything above + full admin panel access.
+
+── How to Create Another Admin User ──
+
+  Currently there is no UI to promote a user to admin. Do it manually:
+
+  1. Open  backend/src/main/resources/excel/users.xlsx
+  2. Find the user row you want to promote.
+  3. Change their "role" column value from  USER  to  ADMIN.
+  4. Restart the backend server.
+
+  OR register a new user normally, then update the Excel file as above.
+
+── Changing the Admin Password ──
+
+  Option A (Edit Excel):
+    1. Generate a BCrypt hash of your new password:
+         https://bcrypt-generator.com/   (use 10 rounds)
+    2. Open  backend/src/main/resources/excel/users.xlsx
+    3. Replace the "password" column value for the admin row.
+    4. Restart the backend.
+
+  Option B (DataSeeder — for a clean reset):
+    1. Open  backend/src/main/java/com/marketplace/config/DataSeeder.java
+    2. Change the password string in seedUsers() method
+    3. Delete users.xlsx and restart — DataSeeder re-seeds with new password
+
+── Security Reminder ──
+  • All passwords stored as BCrypt hashes — never plain text
+  • Admin API endpoints (/api/admin/*) always verify JWT token and role
+  • Never share your admin credentials or JWT secret
+
+
+---------------------------------------------
+Q5. HOW DO COUPON CODES WORK?
+---------------------------------------------
+
+CREATING COUPONS (Admin)
+  1. Login as admin → go to admin.html
+  2. Scroll to "Coupon Codes" section
+  3. Click "➕ Add Coupon"
+  4. Fill in:
+       Code:        e.g. SAVE30 (auto-uppercased)
+       Discount %:  e.g. 30 (means 30% off)
+       Max Uses:    -1 for unlimited, or a number (e.g. 50)
+  5. Click "Create Coupon" — it's live immediately
+
+DEFAULT COUPONS (seeded on startup):
+  WELCOME20 → 20% off, unlimited uses
+  LAUNCH50  → 50% off, max 100 uses
+  SAVE10    → 10% off, unlimited uses
+
+USING A COUPON (User)
+  1. Go to any product detail page
+  2. Type the coupon code in the "Coupon code" box
+  3. Click "Apply"
+  4. The price display updates to show the discounted amount
+  5. Click "Buy Now" — the Razorpay order is created at the discounted price
+
+IMPORTANT NOTES:
+  • Coupons are in-memory — they reset when the server restarts
+  • To make them permanent, add them via admin.html after each restart
+  • A coupon cannot be re-activated once deactivated (but you can create
+    a new one with the same code)
+  • Admin panel shows real-time usage count for each coupon
+
+DEACTIVATING A COUPON:
+  Admin Panel → Coupon Codes → Click "Deactivate" next to the coupon
+
+
+---------------------------------------------
+SAMPLE PRODUCTS — Ready to Use
+---------------------------------------------
+
+Below are 5 real-world style products you can add right now via the
+Admin Panel to populate your store. Just fill in the form fields as shown.
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ SAMPLE 1 — PDF eBook                                                │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ Name         │ Freelancing Blueprint: 0 to ₹1L/Month               │
+│ Description  │ Step-by-step guide to landing your first freelance   │
+│              │ clients on Upwork, Fiverr & LinkedIn. Includes       │
+│              │ proposal templates, pricing strategies, and a        │
+│              │ 30-day action plan. 120 pages.                       │
+│ Price        │ 799                                                  │
+│ Discount %   │ 25                                                   │
+│ Final Price  │ ₹599                                                 │
+│ Type         │ PDF                                                  │
+│ File Path    │ freelancing_blueprint.pdf                            │
+└──────────────┴──────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ SAMPLE 2 — PDF eBook                                                │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ Name         │ Instagram Growth Masterclass 2025                    │
+│ Description  │ Proven strategies to grow from 0 to 10K followers   │
+│              │ in 90 days. Covers content calendar, reels strategy, │
+│              │ hashtag research, and brand deals. PDF + templates.  │
+│ Price        │ 999                                                  │
+│ Discount %   │ 30                                                   │
+│ Final Price  │ ₹699                                                 │
+│ Type         │ PDF                                                  │
+│ File Path    │ instagram_growth_masterclass.pdf                     │
+└──────────────┴──────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ SAMPLE 3 — PDF Notes/Course                                         │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ Name         │ Stock Market for Beginners — Complete Notes          │
+│ Description  │ Everything you need to start investing: how markets  │
+│              │ work, reading charts, mutual funds, SIP planning,    │
+│              │ and common mistakes to avoid. Simple language,       │
+│              │ 80 pages with examples.                              │
+│ Price        │ 599                                                  │
+│ Discount %   │ 0                                                    │
+│ Final Price  │ ₹599                                                 │
+│ Type         │ PDF                                                  │
+│ File Path    │ stock_market_beginners.pdf                           │
+└──────────────┴──────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ SAMPLE 4 — PDF Templates Pack                                       │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ Name         │ Business Plan & Pitch Deck Templates (10-in-1 Pack)  │
+│ Description  │ 10 professionally designed, editable business plan   │
+│              │ and investor pitch deck templates. Trusted by 2000+  │
+│              │ entrepreneurs. Works with Canva, PowerPoint & Figma. │
+│ Price        │ 1499                                                 │
+│ Discount %   │ 33                                                   │
+│ Final Price  │ ₹999                                                 │
+│ Type         │ PDF                                                  │
+│ File Path    │ business_plan_templates.pdf                          │
+└──────────────┴──────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ SAMPLE 5 — Chatbot / Tool Access                                    │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ Name         │ AI Resume Builder — 6 Months Access                  │
+│ Description  │ Get 6 months of unlimited access to our AI-powered   │
+│              │ resume builder. Tailors your CV for any job role,    │
+│              │ optimises for ATS, and suggests action verbs.        │
+│              │ Used by 3000+ job seekers.                           │
+│ Price        │ 1999                                                 │
+│ Discount %   │ 0                                                    │
+│ Final Price  │ ₹1999                                                │
+│ Type         │ CHATBOT                                              │
+│ File Path    │ https://yourtool.com/resume-builder                  │
+│              │ (replace with your actual URL)                       │
+└──────────────┴──────────────────────────────────────────────────────┘
+
+NOTE: For PDF products, remember to place the actual .pdf file in
+      backend/src/main/resources/products/ with the exact filename
+      shown in the "File Path" column above.
+
+
+=============================================
+QUICK REFERENCE
+=============================================
+
+  Task                          | Where to do it
+  ------------------------------|------------------------------------------
+  Add a new product             | admin.html → "➕ Add Product" button
+  Edit price / discount         | admin.html → "✏️ Edit" on the product row
+  Delete a product              | admin.html → "🗑️" on the product row
+  Upload a PDF file             | Drop .pdf into resources/products/
+  Create a coupon code          | admin.html → Coupon Codes → "➕ Add Coupon"
+  Deactivate a coupon           | admin.html → Coupon Codes → "Deactivate"
+  View sales & revenue          | admin.html → top stats cards + Recent Sales
+  View per-product breakdown    | admin.html → "Sales by Product" table
+  Change admin password         | Edit users.xlsx, replace BCrypt hash, restart
+  Promote user to admin         | Edit users.xlsx, set role to ADMIN, restart
+  View/edit raw data            | Open the .xlsx files in Excel / Sheets
+  Reset all seeded data         | Delete users.xlsx + products.xlsx, restart
+  Enable purchase emails        | Set MAIL_ENABLED=true in application.properties
+
+

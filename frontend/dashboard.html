@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Dashboard — Digital Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">🛍️ <span>Pratik's</span> Market</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Products</a></li>
+            <li><a href="dashboard.html" class="active">My Dashboard</a></li>
+            <li id="nav-admin-link" class="hidden"><a href="admin.html">Admin</a></li>
+        </ul>
+        <div class="nav-user">
+            <div id="nav-auth" class="d-flex gap-1">
+                <a href="login.html" class="btn btn-outline btn-sm">Login</a>
+            </div>
+            <div id="nav-user" class="d-flex align-center gap-2 hidden">
+                <span class="nav-user-name" id="nav-user-name"></span>
+                <button class="btn btn-outline btn-sm" onclick="Auth.logout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-layout">
+
+        <!-- Dashboard Header -->
+        <div class="dashboard-header">
+            <h1>👋 Welcome back, <span id="user-name">...</span>!</h1>
+            <p class="text-muted">Here are all your purchased digital products.</p>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-value" id="stat-purchased">0</span>
+                <div class="stat-label">Products Purchased</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-pdfs">0</span>
+                <div class="stat-label">PDFs Available</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-chatbots">0</span>
+                <div class="stat-label">Chatbot Accesses</div>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="loading-container">
+            <div class="spinner"></div>
+            <p>Loading your products...</p>
+        </div>
+
+        <!-- Purchases Section -->
+        <div id="purchases-section" class="hidden">
+            <div class="d-flex justify-between align-center mb-3">
+                <h2 style="font-size:1.4rem;font-weight:700">My Products</h2>
+                <a href="index.html" class="btn btn-primary btn-sm">🛍️ Browse More</a>
+            </div>
+
+            <div id="purchases-grid" class="products-grid">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Empty state if no purchases -->
+        <div id="empty-purchases" class="hidden">
+            <div class="empty-state"
+                 style="border:1px solid rgba(108,71,255,0.15);border-radius:12px;background:var(--dark-card)">
+                <div class="empty-state-icon">🛒</div>
+                <h3>No Purchases Yet</h3>
+                <p>Start exploring our collection of premium digital products.</p>
+                <a href="index.html" class="btn btn-primary mt-2">Browse Products</a>
+            </div>
+        </div>
+
+        <!-- Account Info Card -->
+        <div id="account-card"
+             style="margin-top:3rem;background:var(--dark-card);border:1px solid rgba(108,71,255,0.15);border-radius:12px;padding:1.5rem">
+            <h3 style="font-weight:700;margin-bottom:1rem">Account Information</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem">
+                <div>
+                    <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.25rem">Name</div>
+                    <div id="account-name" style="font-weight:600">—</div>
+                </div>
+                <div>
+                    <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.25rem">Email</div>
+                    <div id="account-email" style="font-weight:600">—</div>
+                </div>
+                <div>
+                    <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.25rem">Account Type</div>
+                    <div id="account-role" style="font-weight:600">—</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <footer class="footer">
+        <p>© 2024 Pratik's Digital Marketplace</p>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script>
+        // Require authentication
+        if (!Auth.requireAuth()) {
+            // redirected to login
+        } else {
+            updateNavbar();
+            loadDashboard();
+        }
+
+        async function loadDashboard() {
+            const nameEl = document.getElementById('user-name');
+            if (nameEl) nameEl.textContent = Auth.getUserName();
+
+            // Fill account info
+            document.getElementById('account-name').textContent  = Auth.getUserName() || '—';
+            document.getElementById('account-email').textContent = localStorage.getItem('userEmail') || '—';
+            const role = Auth.getRole();
+            document.getElementById('account-role').textContent  = role === 'ADMIN' ? '👑 Admin' : '👤 User';
+
+            try {
+                // Fetch user's purchases
+                const data = await fetch(API_BASE + '/payment/purchases', {
+                    headers: Auth.headers()
+                }).then(r => r.json());
+
+                document.getElementById('loading').classList.add('hidden');
+
+                if (!data.success) {
+                    showToast('Failed to load purchases', 'error');
+                    document.getElementById('empty-purchases').classList.remove('hidden');
+                    return;
+                }
+
+                const purchases = data.purchases;
+
+                // Update stats
+                document.getElementById('stat-purchased').textContent = purchases.length;
+                document.getElementById('stat-pdfs').textContent =
+                    purchases.filter(p => p.productType === 'PDF').length;
+                document.getElementById('stat-chatbots').textContent =
+                    purchases.filter(p => p.productType === 'CHATBOT').length;
+
+                if (purchases.length === 0) {
+                    document.getElementById('empty-purchases').classList.remove('hidden');
+                    return;
+                }
+
+                document.getElementById('purchases-section').classList.remove('hidden');
+                const grid = document.getElementById('purchases-grid');
+
+                grid.innerHTML = purchases.map(p => renderPurchaseCard(p)).join('');
+
+            } catch (err) {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('empty-purchases').classList.remove('hidden');
+                console.error('Dashboard load error:', err);
+            }
+        }
+
+        function renderPurchaseCard(purchase) {
+            const isP = purchase.productType === 'PDF';
+            const icon = isP ? '📄' : '🤖';
+            const iconClass = isP ? 'pdf' : 'chatbot';
+            const badgeClass = isP ? 'badge-pdf' : 'badge-chatbot';
+
+            const accessBtn = isP
+                ? `<button class="btn btn-success w-100"
+                       onclick="downloadWithToken('${purchase.downloadUrl}', '${purchase.productName}')">
+                       ⬇️ Download PDF
+                   </button>`
+                : `<a href="${purchase.chatbotUrl || '#'}" target="_blank" class="btn btn-primary w-100">
+                       🤖 Access Chatbot
+                   </a>`;
+
+            const dateStr = purchase.timestamp
+                ? new Date(purchase.timestamp).toLocaleDateString('en-IN', { year:'numeric', month:'short', day:'numeric' })
+                : 'Unknown date';
+
+            return `
+                <div class="product-card">
+                    <div class="product-card-header">
+                        <div class="product-icon ${iconClass}">${icon}</div>
+                        <div>
+                            <span class="product-type-badge ${badgeClass}">${purchase.productType}</span>
+                            <div class="mt-1 text-muted" style="font-size:0.8rem">Purchased ${dateStr}</div>
+                        </div>
+                    </div>
+                    <div class="product-card-body">
+                        <div class="product-name">${purchase.productName}</div>
+                        <div class="product-description">${purchase.productDescription || ''}</div>
+                        <div class="text-muted" style="font-size:0.78rem;margin-top:0.5rem">
+                            Payment ID: ${purchase.paymentId || 'N/A'}
+                        </div>
+                    </div>
+                    <div class="product-card-footer">
+                        ${accessBtn}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function downloadWithToken(url, filename) {
+            if (!url) { showToast('Download link not available', 'error'); return; }
+            // Build the full URL using the same base as the rest of the API calls
+            const baseUrl = isLocalDev ? 'http://localhost:9090' : '';
+            const fullUrl = baseUrl + url;
+            try {
+                const response = await fetch(fullUrl, {
+                    headers: { 'Authorization': 'Bearer ' + Auth.getToken() }
+                });
+                if (response.status === 401) { showToast('Session expired — please login again', 'error'); return; }
+                if (response.status === 403) { showToast('Access denied — purchase this product first', 'error'); return; }
+                if (response.status === 404) { showToast('File not found on server — contact support', 'error'); return; }
+                if (!response.ok) { showToast('Download failed (error ' + response.status + ')', 'error'); return; }
+                const blob    = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const a       = document.createElement('a');
+                a.href        = blobUrl;
+                a.download    = filename.replace(/[^a-zA-Z0-9 ]/g, '_') + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(blobUrl);
+                showToast('Download started! ✅');
+            } catch (err) {
+                showToast('Network error — please try again', 'error');
+                console.error('Download error:', err);
+            }
+        }
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,232 @@
+=============================================
+SETUP GUIDE — Pratik's Digital Marketplace
+Last updated: March 2026
+=============================================
+
+REQUIRED SOFTWARE
+-----------------
+1. Java 17 or higher
+   - Download: https://adoptium.net/
+   - Verify:   java -version
+   - macOS:    brew install --cask temurin
+
+2. Apache Maven 3.8+
+   - Download: https://maven.apache.org/download.cgi
+   - Verify:   mvn -version
+   - macOS:    brew install maven
+
+3. Python 3  (for local frontend server)
+   - Verify:  python3 --version
+   - macOS:   brew install python3
+
+4. A modern web browser (Chrome recommended)
+
+5. (Optional) IntelliJ IDEA Community Edition
+   - Download: https://www.jetbrains.com/idea/download/
+
+6. (Optional) VS Code + Live Server extension
+   - For hot-reloading the frontend during development
+
+
+PROJECT FOLDER STRUCTURE
+-------------------------
+Pratiks Products Sell/
+│
+├── run.sh                            ← ONE COMMAND to start everything
+│
+├── backend/
+│   ├── src/main/java/com/marketplace/
+│   │   ├── MarketplaceApplication.java
+│   │   ├── controllers/
+│   │   │   ├── AuthController.java       ← /api/auth/*
+│   │   │   ├── ProductController.java    ← /api/products/*
+│   │   │   ├── PaymentController.java    ← /api/payment/*
+│   │   │   └── AdminController.java      ← /api/admin/*
+│   │   ├── services/
+│   │   │   ├── AuthService.java
+│   │   │   ├── ProductService.java
+│   │   │   ├── PaymentService.java
+│   │   │   ├── EmailService.java         ← Purchase confirmation emails
+│   │   │   └── CouponService.java        ← Promo code system
+│   │   ├── models/
+│   │   │   ├── User.java
+│   │   │   ├── Product.java
+│   │   │   └── Purchase.java
+│   │   ├── utils/
+│   │   │   ├── ExcelUtil.java            ← Apache POI Excel R/W
+│   │   │   └── JwtUtil.java              ← JWT token management
+│   │   └── config/
+│   │       ├── SecurityConfig.java       ← Spring Security + CORS
+│   │       ├── DataSeeder.java           ← Seeds demo data on first run
+│   │       └── GlobalExceptionHandler.java ← Clean JSON error responses
+│   │
+│   ├── src/main/resources/
+│   │   ├── application.properties        ← All app config + env vars
+│   │   ├── excel/                        ← Excel data files (auto-created)
+│   │   │   ├── users.xlsx
+│   │   │   ├── products.xlsx
+│   │   │   └── purchases.xlsx
+│   │   └── products/                     ← Drop your PDF files here
+│   │       ├── freelancing_blueprint.pdf
+│   │       ├── instagram_growth_masterclass.pdf
+│   │       ├── stock_market_beginners.pdf
+│   │       ├── business_plan_templates.pdf
+│   │       └── python_datascience.pdf
+│   │
+│   └── pom.xml                           ← Maven dependencies
+│
+├── frontend/
+│   ├── index.html                        ← Homepage (product listing)
+│   ├── login.html                        ← Login page
+│   ├── register.html                     ← New user registration
+│   ├── dashboard.html                    ← User dashboard + downloads
+│   ├── product.html                      ← Product detail + buy + coupon
+│   ├── admin.html                        ← Admin panel (products+sales+coupons)
+│   ├── css/style.css
+│   └── js/
+│       ├── auth.js       ← JWT auth, API_BASE (auto dev/prod), login/register
+│       ├── products.js   ← Product rendering + authenticated downloads
+│       ├── payment.js    ← Razorpay integration + coupon code injection
+│       └── admin.js      ← Admin product CRUD
+│
+├── docs/
+│   ├── setup.txt                ← This file
+│   ├── run_local.txt            ← How to run locally
+│   ├── razorpay.txt             ← Razorpay setup guide
+│   ├── deploy_future.txt        ← Production deployment guide
+│   ├── managing_products.txt    ← Add/edit products, upload PDFs
+│   ├── production_readiness.txt ← Security checklist
+│   └── suggestions.txt          ← Feature roadmap + status tracker
+│
+├── README.txt                            ← Main project overview
+└── run.sh                                ← Start everything (one command)
+
+
+DEMO CREDENTIALS (auto-created on first run)
+---------------------------------------------
+Regular User:
+  Email:    user@demo.com
+  Password: password123
+  Access:   All 3 PDF products pre-assigned for immediate download test
+
+Admin User:
+  Email:    admin@demo.com
+  Password: admin123
+  URL:      http://localhost:5500/admin.html
+  Access:   Full admin panel — products, sales stats, coupons
+
+IMPORTANT: Change the admin password before going live!
+See docs/managing_products.txt for instructions.
+
+
+DEFAULT COUPON CODES (for testing checkout)
+--------------------------------------------
+  WELCOME20  → 20% off, unlimited uses
+  LAUNCH50   → 50% off, max 100 uses
+  SAVE10     → 10% off, unlimited uses
+
+Enter any of these on the product detail page before clicking Buy.
+Admin can create/deactivate coupons via admin.html → Coupon Codes section.
+
+
+PURCHASE CONFIRMATION EMAILS
+------------------------------
+After every successful payment, the buyer automatically receives a
+confirmation email with their product name, amount paid, payment ID,
+and a link to their dashboard.
+
+Emails are sent FROM: pratikrajpr3530@gmail.com
+Emails are sent TO:   whatever email the buyer registered with
+
+The password stored here is NOT your regular Gmail password.
+It is a Gmail App Password — a special 16-character code Gmail
+generates specifically for apps to send email on your behalf.
+
+HOW TO ACTIVATE EMAILS:
+  1. Go to: https://myaccount.google.com/apppasswords
+     (Must be logged in as pratikrajpr3530@gmail.com)
+  2. Enable 2-Step Verification first if not already on
+  3. Create an App Password → name it "Marketplace"
+  4. Copy the 16-character code (e.g. abcdefghijklmnop)
+  5. Open backend/src/main/resources/application.properties
+  6. Set these two lines:
+       mail.enabled=true
+       spring.mail.password=abcdefghijklmnop
+  7. Restart backend — emails now send on every purchase
+
+If mail.enabled=false or password is blank → emails silently skip,
+everything else works perfectly.
+
+
+DEPENDENCIES (all auto-downloaded by Maven on first run)
+----------------------------------------------------------
+  spring-boot-starter-web        3.2.3   REST API
+  spring-boot-starter-security   3.2.3   BCrypt password hashing
+  spring-boot-starter-mail       3.2.3   Purchase confirmation emails
+  spring-boot-starter-actuator   3.2.3   /actuator/health endpoint
+  poi-ooxml                      5.2.5   Apache POI — Excel read/write
+  jjwt-api                       0.11.5  JWT tokens
+  jjwt-impl                      0.11.5  JWT implementation
+  jjwt-jackson                   0.11.5  JWT JSON support
+  razorpay-java                  1.4.3   Razorpay payment SDK
+  bucket4j-core                  7.6.0   Login rate limiting (5/min per IP)
+  lombok                                 Reduce Java boilerplate
+
+
+KEY URLS (when running locally)
+---------------------------------
+  Store       : http://localhost:5500
+  Admin Panel : http://localhost:5500/admin.html
+  Login       : http://localhost:5500/login.html
+  Register    : http://localhost:5500/register.html
+  Dashboard   : http://localhost:5500/dashboard.html
+  API         : http://localhost:9090/api
+  Health      : http://localhost:9090/actuator/health
+
+
+FULL API REFERENCE
+-------------------
+Public (no auth):
+  POST /api/auth/register             Register new user
+  POST /api/auth/login                Login → returns JWT token
+  GET  /api/products                  List all products
+  GET  /api/products/{id}             Get single product
+  POST /api/payment/validate-coupon   Check if coupon code is valid
+  POST /api/payment/webhook           Razorpay server-to-server events
+  GET  /actuator/health               Health check → {"status":"UP"}
+
+Authenticated (requires Authorization: Bearer <token> header):
+  GET  /api/auth/me                   Current user info
+  GET  /api/products/my               User's purchased products
+  GET  /api/products/download/{id}    Download PDF (must own it)
+  POST /api/payment/create-order      Create Razorpay order (coupon optional)
+  POST /api/payment/verify            Verify payment + unlock product
+  GET  /api/payment/purchases         Full purchase history
+
+Admin only (ADMIN role required):
+  GET    /api/admin/products          List all products
+  POST   /api/admin/products          Add new product
+  PUT    /api/admin/products/{id}     Update product
+  DELETE /api/admin/products/{id}     Delete product
+  GET    /api/admin/stats             Sales stats + recent purchases
+  GET    /api/admin/coupons           List all coupon codes
+  POST   /api/admin/coupons           Create new coupon
+  DELETE /api/admin/coupons/{code}    Deactivate coupon
+
+
+EXCEL DATA FILES
+-----------------
+All data is stored as .xlsx files — no database needed.
+
+  users.xlsx
+    id | name | email | password (BCrypt) | role | purchasedProductIds
+
+  products.xlsx
+    id | name | description | price | discount | finalPrice | type | filePath
+
+  purchases.xlsx
+    id | userId | productId | orderId | paymentId | status | timestamp
+
+Files are auto-created on first startup by ExcelUtil.java.
+To reset all data: delete users.xlsx and products.xlsx, then restart.
+purchases.xlsx can be kept (it's the payment audit trail).

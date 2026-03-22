@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register — Digital Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">🛍️ <span>Pratik's</span> Market</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Products</a></li>
+        </ul>
+        <div class="nav-user">
+            <div class="d-flex gap-1">
+                <a href="login.html" class="btn btn-outline btn-sm">Login</a>
+                <a href="register.html" class="btn btn-primary btn-sm">Sign Up</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="form-container">
+        <div class="form-card">
+            <div style="text-align:center;font-size:3rem;margin-bottom:1rem">✨</div>
+            <h1 class="form-title">Create Account</h1>
+            <p class="form-subtitle">Join thousands of learners. Get instant access after purchase.</p>
+
+            <!-- Alert message area -->
+            <div id="alert" class="alert" style="display:none"></div>
+
+            <form id="register-form">
+                <div class="form-group">
+                    <label class="form-label" for="name">Full Name</label>
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        class="form-control"
+                        placeholder="Your full name"
+                        required
+                        autocomplete="name"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="email">Email Address</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        class="form-control"
+                        placeholder="you@example.com"
+                        required
+                        autocomplete="email"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <div style="position:relative">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="form-control"
+                            placeholder="At least 6 characters"
+                            required
+                            minlength="6"
+                            autocomplete="new-password"
+                        >
+                        <button type="button"
+                            style="position:absolute;right:0.75rem;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem"
+                            onclick="togglePassword('password', this)">👁️</button>
+                    </div>
+                    <div id="password-strength" style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted)"></div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="confirm-password">Confirm Password</label>
+                    <input
+                        type="password"
+                        id="confirm-password"
+                        name="confirmPassword"
+                        class="form-control"
+                        placeholder="Re-enter your password"
+                        required
+                        autocomplete="new-password"
+                    >
+                </div>
+
+                <div style="margin-bottom:1.25rem;font-size:0.85rem;color:var(--text-muted)">
+                    By creating an account you agree to our
+                    <span style="color:var(--primary-light);cursor:pointer">Terms of Service</span> and
+                    <span style="color:var(--primary-light);cursor:pointer">Privacy Policy</span>.
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 btn-lg">
+                    Create Account
+                </button>
+            </form>
+
+            <div class="form-divider"><span>or</span></div>
+
+            <p class="text-center text-muted" style="font-size:0.9rem">
+                Already have an account?
+                <a href="login.html" style="color:var(--primary-light);text-decoration:none;font-weight:600">
+                    Sign in here
+                </a>
+            </p>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        Auth.redirectIfLoggedIn();
+
+        function togglePassword(fieldId, btn) {
+            const field = document.getElementById(fieldId);
+            field.type = field.type === 'password' ? 'text' : 'password';
+            btn.textContent = field.type === 'password' ? '👁️' : '🙈';
+        }
+
+        // Password strength indicator
+        document.getElementById('password').addEventListener('input', function() {
+            const val = this.value;
+            const strengthEl = document.getElementById('password-strength');
+            if (val.length === 0) { strengthEl.textContent = ''; return; }
+            if (val.length < 6)   { strengthEl.style.color = '#ff6b7a'; strengthEl.textContent = '⚠️ Too short'; return; }
+            if (val.length < 10)  { strengthEl.style.color = '#ffc107'; strengthEl.textContent = '🟡 Fair — consider a longer password'; return; }
+            strengthEl.style.color = '#4dda78';
+            strengthEl.textContent = '✅ Strong password';
+        });
+
+        // Attach submit handler directly — confirms passwords match before calling auth.js handleRegister
+        document.getElementById('register-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const password        = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+            const alertEl         = document.getElementById('alert');
+
+            if (password !== confirmPassword) {
+                showAlert(alertEl, 'Passwords do not match', 'danger');
+                return;
+            }
+            // Call auth.js handleRegister with the real form event
+            await handleRegister(event);
+        });
+    </script>
+</body>
+</html>
+

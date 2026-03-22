@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Digital Marketplace</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">🛍️ <span>Pratik's</span> Market</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Products</a></li>
+        </ul>
+        <div class="nav-user">
+            <div class="d-flex gap-1">
+                <a href="login.html" class="btn btn-outline btn-sm">Login</a>
+                <a href="register.html" class="btn btn-primary btn-sm">Sign Up</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="form-container">
+        <div class="form-card">
+            <div style="text-align:center;font-size:3rem;margin-bottom:1rem">🔐</div>
+            <h1 class="form-title">Welcome Back</h1>
+            <p class="form-subtitle">Sign in to access your purchased products</p>
+
+            <!-- Alert message area -->
+            <div id="alert" class="alert" style="display:none"></div>
+
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label" for="email">Email Address</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        class="form-control"
+                        placeholder="you@example.com"
+                        required
+                        autocomplete="email"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <div style="position:relative">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="form-control"
+                            placeholder="Enter your password"
+                            required
+                            autocomplete="current-password"
+                        >
+                        <button type="button"
+                            style="position:absolute;right:0.75rem;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem"
+                            onclick="togglePassword('password', this)">👁️</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 btn-lg mt-2">
+                    Sign In
+                </button>
+            </form>
+
+            <div class="form-divider"><span>or</span></div>
+
+            <p class="text-center text-muted" style="font-size:0.9rem">
+                Don't have an account?
+                <a href="register.html" style="color:var(--primary-light);text-decoration:none;font-weight:600">
+                    Create one free
+                </a>
+            </p>
+
+            <!-- Demo credentials box — user only, admin creds are in README.md -->
+            <div style="margin-top:1.5rem;padding:1rem;background:rgba(108,71,255,0.1);border:1px solid rgba(108,71,255,0.2);border-radius:8px;">
+                <p style="font-size:0.8rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.5rem">
+                    🧪 Demo Account
+                </p>
+                <div style="font-size:0.85rem;color:var(--light)">
+                    <div><strong>Email:</strong> user@demo.com</div>
+                    <div style="margin-top:0.25rem"><strong>Password:</strong> password123</div>
+                </div>
+                <button class="btn btn-outline btn-sm" style="margin-top:0.75rem;width:100%"
+                    onclick="fillDemo('user@demo.com','password123')">
+                    Fill Demo Credentials
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // Redirect to dashboard if already logged in
+        Auth.redirectIfLoggedIn();
+
+        function togglePassword(fieldId, btn) {
+            const field = document.getElementById(fieldId);
+            field.type = field.type === 'password' ? 'text' : 'password';
+            btn.textContent = field.type === 'password' ? '👁️' : '🙈';
+        }
+
+        function fillDemo(email, password) {
+            document.getElementById('email').value    = email;
+            document.getElementById('password').value = password;
+        }
+    </script>
+</body>
+</html>
+

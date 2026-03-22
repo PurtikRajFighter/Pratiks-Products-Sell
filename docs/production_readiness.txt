@@ -1,0 +1,271 @@
+=============================================
+PRODUCTION READINESS ASSESSMENT
+Digital Product Marketplace — March 2026
+=============================================
+
+This document reviews every layer of the application and gives an
+honest verdict on what is solid, what needs attention, and what MUST
+be fixed before going live with real customers and real money.
+
+Scope: All concerns about the database / Excel storage are excluded
+       as per your instruction. Everything else is covered below.
+
+
+═══════════════════════════════════════════
+LEGEND
+═══════════════════════════════════════════
+  ✅  Production-ready as-is
+  ⚠️  Works, but needs improvement before going live
+  ❌  Must fix before going live — real risk
+
+
+═══════════════════════════════════════════
+1. AUTHENTICATION & SECURITY
+═══════════════════════════════════════════
+
+  ✅  Passwords are BCrypt-hashed (strength 10). Never stored as plain text.
+  ✅  JWT tokens are signed with HMAC-SHA256. Expiry is set (24 hours).
+  ✅  Admin routes (/api/admin/*) correctly verify both token validity
+      AND role="ADMIN" before allowing access.
+  ✅  Download endpoint verifies purchase ownership before serving any file.
+      A user cannot download a file they didn't pay for.
+
+  ❌  JWT secret in application.properties is weak and hardcoded:
+        jwt.secret=MySecretKeyForJWTTokenGenerationInMarketplace2024
+      → Replace with a strong random 64-character string before going live.
+      → Move it to an environment variable, NOT committed to code.
+      → FIX: In application.properties:
+           jwt.secret=${JWT_SECRET}
+        Then set the environment variable on your server.
+
+  ❌  No token refresh mechanism. After 24 hours, users are silently
+      logged out. On a live store this means a user mid-purchase could
+      get kicked out. Not critical for launch, but add a refresh endpoint
+      within the first month.
+
+  ⚠️  Spring Security is configured to permitAll() for every route.
+      JWT validation is done manually inside each controller method.
+      This works correctly, but it means there is no fallback protection
+      if a developer forgets to add the isAdmin() check in a new endpoint.
+      Better practice: add a Spring Security JWT filter so the framework
+      enforces auth automatically. Not a blocker for launch, but important
+      as the app grows.
+
+  ✅  Rate limiting on /api/auth/login — FIXED.
+      Bucket4j limits each IP to 5 attempts per minute. Exceeding this
+      returns HTTP 429 with a clear message. Works behind reverse proxies
+      (reads X-Forwarded-For header).
+
+  ✅  CORS is restricted to origins listed in cors.allowed-origins — FIXED.
+      No more wildcard (*). In production set the CORS_ALLOWED_ORIGINS
+      environment variable to your domain:
+        CORS_ALLOWED_ORIGINS=https://yourdomain.com
+
+
+═══════════════════════════════════════════
+2. PAYMENT (RAZORPAY)
+═══════════════════════════════════════════
+
+  ✅  Payment flow is correctly implemented end-to-end:
+      create order → open Razorpay popup → verify HMAC-SHA256 signature.
+  ✅  Signature verification uses HMAC-SHA256 (the correct Razorpay method).
+      A payment cannot be "faked" by a user fabricating a payment ID.
+  ✅  Amount is sent to Razorpay in paise (INR × 100) — correct.
+  ✅  Duplicate purchase prevention: if a user already owns a product,
+      creating a second order is blocked.
+
+  ❌  Razorpay keys are hardcoded placeholders in application.properties:
+        razorpay.key.id=rzp_test_YOUR_KEY_ID_HERE
+        razorpay.key.secret=YOUR_KEY_SECRET_HERE
+      → You MUST replace these with real keys from your Razorpay dashboard.
+      → Move them to environment variables before going live.
+      → Switch from rzp_test_* keys to rzp_live_* keys for production.
+
+  ✅  Razorpay webhook handler added — FIXED.
+      POST /api/payment/webhook receives server-to-server payment.captured
+      events from Razorpay. Signature is verified with HMAC-SHA256 before
+      acting. completePaymentForOrder() is idempotent — safe if called
+      twice. Setup in Razorpay Dashboard → Settings → Webhooks:
+        URL:    https://yourdomain.com/api/payment/webhook
+        Events: payment.captured
+
+  ⚠️  "Digital Marketplace" is hardcoded as the store name in payment.js:
+        name: 'Digital Marketplace'
+      → Replace with your actual brand name before going live.
+
+
+═══════════════════════════════════════════
+3. PDF FILE DELIVERY
+═══════════════════════════════════════════
+
+  ✅  Files are never served publicly. Every download goes through
+      /api/products/download/{id} which checks authentication + ownership.
+  ✅  File names are sanitised before being sent in the Content-Disposition
+      header (special characters replaced with underscores).
+
+  ✅  PDF storage path externalised — FIXED.
+      products.base-path now reads from the PRODUCTS_PATH environment
+      variable, falling back to the bundled folder for local dev.
+      In production set: PRODUCTS_PATH=/var/data/products
+      New PDFs can be dropped into that folder without rebuilding the JAR.
+      Download endpoint also switched to InputStreamResource for chunked
+      streaming — handles large files without loading them into memory.
+
+  ⚠️  No file size validation on the download endpoint.
+      Large files (>100MB) will be held in memory during streaming.
+      → Use InputStreamResource instead of FileSystemResource for large files
+        to enable chunked streaming. Low priority for PDFs under 50MB.
+
+  ⚠️  If the PDF file is missing from the folder, the endpoint returns
+      HTTP 404 with no message. The user will be confused.
+      → Return a clear JSON error: "File not available, contact support".
+
+
+═══════════════════════════════════════════
+4. FRONTEND
+═══════════════════════════════════════════
+
+  ✅  Admin panel checks Auth.isAdmin() and redirects non-admins away.
+  ✅  All API calls attach the JWT token via the Authorization header.
+  ✅  Payment flow shows loading states and disables the buy button to
+      prevent double-clicks.
+  ✅  Logout clears all localStorage data correctly.
+
+  ✅  API_BASE in auth.js is now environment-aware — FIXED.
+      Automatically uses http://localhost:9090/api when running on
+      localhost, and /api (same-origin) in production. No manual edits
+      needed when deploying.
+
+  ⚠️  No input sanitisation on displayed product name/description.
+      If an admin adds a product with HTML in the name, it could cause
+      display glitches (not a serious XSS risk since only admins can add
+      products, but still good practice to escape HTML in rendered text).
+
+  ⚠️  No loading skeletons or proper empty states on the homepage and
+      dashboard if the backend is slow or unreachable. The user just sees
+      a spinner forever. Add a timeout + friendly error message.
+
+
+═══════════════════════════════════════════
+5. CONFIGURATION & SECRETS
+═══════════════════════════════════════════
+
+  ❌  Multiple secrets are hardcoded in application.properties and
+      committed to the project. This is dangerous if you push to GitHub.
+      Items that MUST become environment variables:
+        • jwt.secret
+        • razorpay.key.id
+        • razorpay.key.secret
+        • spring.security.user.password
+
+      Change application.properties to use placeholders:
+        jwt.secret=${JWT_SECRET}
+        razorpay.key.id=${RAZORPAY_KEY_ID}
+        razorpay.key.secret=${RAZORPAY_KEY_SECRET}
+
+      Then set these as environment variables on your server or in
+      a .env file that is in .gitignore.
+
+  ⚠️  Logging level is set to DEBUG for the entire application:
+        logging.level.com.marketplace=DEBUG
+      In production, change this to INFO or WARN to reduce log noise
+      and avoid leaking internal details in log files.
+
+
+═══════════════════════════════════════════
+6. ERROR HANDLING & RELIABILITY
+═══════════════════════════════════════════
+
+  ✅  Services return structured { success, message } responses
+      consistently. Frontend handles both success and error cases.
+
+  ✅  Global exception handler added — FIXED.
+      GlobalExceptionHandler.java (@RestControllerAdvice) catches all
+      unhandled exceptions and returns clean JSON { success, message }
+      responses. Handles: generic exceptions (500), type mismatches (400),
+      unknown routes (404), and malformed JSON bodies (400).
+
+  ✅  Health check endpoint added — FIXED.
+      Spring Boot Actuator is included. GET /actuator/health returns
+      { "status": "UP" }. Only the health endpoint is exposed — no other
+      internal actuator endpoints are public.
+
+
+═══════════════════════════════════════════
+7. HTTPS / TRANSPORT SECURITY
+═══════════════════════════════════════════
+
+  ❌  Currently runs on plain HTTP. All API requests (including JWT tokens
+      and Razorpay payment data) travel unencrypted.
+      → In production, HTTPS is mandatory — your payment gateway (Razorpay)
+        also requires it.
+      → If you deploy on Railway / Render / Vercel, HTTPS is provided
+        automatically for free. If you use a VPS, use Nginx + Let's Encrypt.
+
+
+═══════════════════════════════════════════
+SUMMARY SCORECARD
+═══════════════════════════════════════════
+
+  Category                  | Status | Notes
+  --------------------------|--------|-----------------------------------
+  Password storage          | ✅     | BCrypt — solid
+  JWT authentication        | ⚠️     | Works, but secret must move to env
+  Admin authorisation       | ✅     | Correctly enforced per-endpoint
+  Purchase/download guard   | ✅     | Ownership verified before serving
+  Payment signature verify  | ✅     | HMAC-SHA256 — correct
+  Razorpay keys             | ❌     | Must replace + move to env vars
+  Payment webhook backup    | ✅     | FIXED — /api/payment/webhook added
+  CORS configuration        | ✅     | FIXED — restricted to configured origins
+  Rate limiting             | ✅     | FIXED — 5 attempts/min per IP (Bucket4j)
+  HTTPS                     | ❌     | Required for production (platform provides it)
+  Secrets in code           | ❌     | Must set env vars on server
+  API_BASE URL in frontend  | ✅     | FIXED — auto-detects dev vs production
+  Error handling            | ✅     | FIXED — GlobalExceptionHandler added
+  Health check endpoint     | ✅     | FIXED — /actuator/health via Actuator
+  Logging level             | ⚠️     | Set LOG_LEVEL=INFO env var in production
+  PDF file storage location | ✅     | FIXED — reads PRODUCTS_PATH env var
+
+
+═══════════════════════════════════════════
+MUST-FIX BEFORE GOING LIVE (Priority Order)
+═══════════════════════════════════════════
+
+  Still required (cannot be done in code — needs your account/server):
+
+  1. ❌  Replace Razorpay test keys with live keys (rzp_live_*).
+         Then set as environment variables on your server:
+           RAZORPAY_KEY_ID=rzp_live_...
+           RAZORPAY_KEY_SECRET=...
+
+  2. ❌  Set a strong JWT secret as an environment variable:
+           JWT_SECRET=<64+ random characters>
+
+  3. ❌  Enable HTTPS on your server.
+         If using Railway / Render → automatic, nothing to do.
+         If using a VPS → install Nginx + Let's Encrypt (certbot).
+
+  4. ⚠️  Set your domain in the CORS env variable:
+           CORS_ALLOWED_ORIGINS=https://yourdomain.com
+
+  5. ⚠️  Register the webhook in Razorpay Dashboard:
+         Settings → Webhooks → Add New Webhook
+           URL:    https://yourdomain.com/api/payment/webhook
+           Events: payment.captured ✓
+           Secret: same as your RAZORPAY_KEY_SECRET
+
+  6. ⚠️  Set logging to INFO in production:
+           LOG_LEVEL=INFO
+
+  ─────────────────────────────────────────────
+  Already fixed in code (no action needed):
+  ─────────────────────────────────────────────
+  ✅  CORS restricted to configured origins only
+  ✅  Rate limiting on login (5 attempts/min per IP)
+  ✅  Razorpay webhook endpoint implemented
+  ✅  Global exception handler — clean JSON errors
+  ✅  Health check at /actuator/health
+  ✅  PDF path reads PRODUCTS_PATH env variable
+  ✅  API_BASE auto-switches dev ↔ production
+
+

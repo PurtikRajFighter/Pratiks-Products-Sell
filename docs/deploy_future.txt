@@ -1,0 +1,390 @@
+=============================================
+FUTURE DEPLOYMENT GUIDE
+Complete Step-by-Step Production Deployment
+=============================================
+
+OVERVIEW
+--------
+When you're ready to go live, you'll need to:
+1. Buy a domain name
+2. Host the backend on a cloud server
+3. Host the frontend on a CDN/static host
+4. Move from Excel to a real database
+5. Secure everything with HTTPS
+6. Switch Razorpay to live mode
+
+
+═══════════════════════════════════════════
+STEP 1: BUY A DOMAIN NAME
+═══════════════════════════════════════════
+
+Recommended registrars:
+  - GoDaddy:    https://godaddy.com          (~₹800-1200/year for .com)
+  - Namecheap:  https://namecheap.com        (~₹700-900/year for .com)
+  - BigRock:    https://bigrock.in           (Indian registrar, ₹700/year)
+  - Hostinger:  https://hostinger.in         (Often has deals ₹599/year)
+
+How to buy:
+  1. Search for your desired domain (e.g. pratikmarket.com)
+  2. Add to cart, create an account
+  3. Complete payment
+  4. Access your domain DNS settings from the dashboard
+
+Domain extensions to consider:
+  .com   → Most trusted (recommended)
+  .in    → India-specific
+  .store → Good for e-commerce
+  .shop  → Clear e-commerce intent
+
+
+═══════════════════════════════════════════
+STEP 2: CHOOSE HOSTING
+═══════════════════════════════════════════
+
+─── BACKEND HOSTING OPTIONS ───
+
+Option A: Railway (EASIEST — Recommended for beginners)
+  Website: https://railway.app
+  Cost: Free tier available, then ~$5/month
+  Steps:
+    1. Push code to GitHub
+    2. Sign in to Railway with GitHub
+    3. Click "New Project" → "Deploy from GitHub"
+    4. Select your repository
+    5. Railway auto-detects Java/Maven and builds
+    6. Add environment variables (Razorpay keys, JWT secret)
+    7. Get your deployment URL
+
+Option B: Render
+  Website: https://render.com
+  Cost: Free tier (sleeps after 15min), $7/month for always-on
+  Steps:
+    1. Push to GitHub
+    2. New Web Service → Connect GitHub repo
+    3. Build Command: mvn clean package -DskipTests
+    4. Start Command: java -jar target/digital-marketplace-1.0.0.jar
+    5. Set environment variables
+
+Option C: AWS EC2 (Most control — for advanced users)
+  Website: https://aws.amazon.com/ec2/
+  Cost: t3.micro ~$8-10/month (Free tier: t2.micro 1 year free)
+  Steps:
+    1. Create AWS account
+    2. Launch EC2 instance (Ubuntu 22.04 LTS, t3.micro)
+    3. Configure Security Group: open ports 22 (SSH), 80 (HTTP), 443 (HTTPS), 8080
+    4. SSH into server: ssh -i key.pem ubuntu@<server-ip>
+    5. Install Java: sudo apt install openjdk-17-jdk
+    6. Upload JAR: scp target/digital-marketplace-1.0.0.jar ubuntu@<ip>:~/
+    7. Run: java -jar digital-marketplace-1.0.0.jar
+    8. Use systemd to run as a service (see below)
+
+Option D: DigitalOcean Droplet
+  Website: https://digitalocean.com
+  Cost: $4-6/month (basic Droplet)
+  Similar process to AWS EC2.
+
+─── FRONTEND HOSTING OPTIONS ───
+
+Option A: Netlify (EASIEST — Recommended)
+  Website: https://netlify.com
+  Cost: Free for static sites!
+  Steps:
+    1. Drag-and-drop the "frontend" folder to netlify.com/drop
+    2. OR push to GitHub and connect repo to Netlify
+    3. Your site goes live at: https://xxxxx.netlify.app
+    4. Set custom domain in Site Settings → Domain Management
+
+Option B: Vercel
+  Website: https://vercel.com
+  Cost: Free for static sites
+  Steps:
+    1. Install: npm i -g vercel
+    2. In frontend folder: vercel
+    3. Follow prompts
+    4. Set custom domain in Vercel Dashboard
+
+Option C: GitHub Pages
+  Website: https://pages.github.com
+  Cost: Free
+  Steps:
+    1. Push frontend folder to GitHub repo
+    2. Go to repo Settings → Pages
+    3. Set source to main branch / frontend folder
+    4. Access at: https://username.github.io/repo-name
+
+
+═══════════════════════════════════════════
+STEP 3: MIGRATE EXCEL TO DATABASE
+═══════════════════════════════════════════
+
+WHY: Excel is not suitable for multiple users or high load.
+For production, migrate to a real database.
+
+─── Option A: PostgreSQL (Recommended) ───
+
+1. Install PostgreSQL:
+   - Locally: https://www.postgresql.org/download/
+   - Cloud: Use Neon (free): https://neon.tech
+            Or Supabase (free): https://supabase.com
+            Or Railway PostgreSQL add-on
+
+2. Add dependency to pom.xml:
+   <dependency>
+       <groupId>org.springframework.boot</groupId>
+       <artifactId>spring-boot-starter-data-jpa</artifactId>
+   </dependency>
+   <dependency>
+       <groupId>org.postgresql</groupId>
+       <artifactId>postgresql</artifactId>
+   </dependency>
+
+3. Update application.properties:
+   spring.datasource.url=jdbc:postgresql://localhost:5432/marketplace
+   spring.datasource.username=postgres
+   spring.datasource.password=yourpassword
+   spring.jpa.hibernate.ddl-auto=update
+
+4. Add @Entity annotations to User, Product, Purchase models
+5. Create JPA Repositories (extends JpaRepository)
+6. Update services to use repositories instead of ExcelUtil
+7. Remove Apache POI dependency and ExcelUtil
+
+─── Option B: MySQL ───
+Same as above but use:
+  - spring-boot-starter-data-jpa
+  - mysql-connector-java
+  - jdbc:mysql://localhost:3306/marketplace
+
+─── Option C: SQLite (minimal change for small scale) ───
+  - Add: org.xerial:sqlite-jdbc
+  - JDBC URL: jdbc:sqlite:marketplace.db
+  - Good for keeping things simple without a full DB server
+
+
+═══════════════════════════════════════════
+STEP 4: BUILD JAR FOR DEPLOYMENT
+═══════════════════════════════════════════
+
+Build a production JAR file:
+  cd backend
+  mvn clean package -DskipTests
+
+This creates: backend/target/digital-marketplace-1.0.0.jar
+
+Run on server:
+  java -jar digital-marketplace-1.0.0.jar
+
+Or with environment variables:
+  RAZORPAY_KEY_ID=rzp_live_xxx \
+  RAZORPAY_KEY_SECRET=xxx \
+  JWT_SECRET=yourverylongsecretkey \
+  java -jar digital-marketplace-1.0.0.jar
+
+
+═══════════════════════════════════════════
+STEP 5: SET ENVIRONMENT VARIABLES IN PRODUCTION
+═══════════════════════════════════════════
+
+NEVER hardcode secrets in application.properties for production!
+The app already reads all sensitive values from env vars.
+
+REQUIRED environment variables:
+  RAZORPAY_KEY_ID=rzp_live_XXXXXXXXXXXX
+  RAZORPAY_KEY_SECRET=XXXXXXXXXXXXXXXXXXXX
+  JWT_SECRET=<64+ truly random characters>
+  CORS_ALLOWED_ORIGINS=https://yourdomain.com
+
+OPTIONAL (but recommended):
+  PRODUCTS_PATH=/var/data/products        ← PDF storage outside JAR
+  LOG_LEVEL=INFO                          ← Quieter logs in production
+
+OPTIONAL (for purchase confirmation emails):
+  MAIL_ENABLED=true
+  MAIL_PASSWORD=<Gmail App Password for pratikrajpr3530@gmail.com>
+
+  IMPORTANT: MAIL_PASSWORD is NOT your regular Gmail password.
+  It is a 16-character App Password Gmail generates for apps.
+  Get it at: https://myaccount.google.com/apppasswords
+  (2-Step Verification must be enabled on the account first)
+
+  Emails are sent FROM pratikrajpr3530@gmail.com TO each buyer's email.
+  You only need this one password regardless of how many buyers you have.
+
+Where to set env vars on each platform:
+  Railway:        Dashboard → Your Service → Variables tab
+  Render:         Dashboard → Your Service → Environment tab
+  AWS EC2:        Edit /etc/environment or systemd service file
+  DigitalOcean:   App Platform → Settings → Environment Variables
+
+Example .env file (on server, NEVER commit to Git):
+  RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxx
+  RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx
+  JWT_SECRET=myProductionSecretKey32charsLong
+  DB_PASSWORD=mySecureDBPassword
+
+
+═══════════════════════════════════════════
+STEP 6: CONNECT DOMAIN TO SERVER
+═══════════════════════════════════════════
+
+─── For Backend on EC2/VPS ───
+1. Go to your domain registrar's DNS settings
+2. Add an A Record:
+   Type:   A
+   Name:   api  (or @ for root)
+   Value:  Your server's IP address
+   TTL:    3600
+
+This makes:  api.yourdomain.com → your backend
+
+3. Update frontend/js/auth.js:
+   const API_BASE = 'https://api.yourdomain.com/api';
+
+─── For Frontend on Netlify ───
+1. Go to Netlify → Site Settings → Domain Management
+2. Click "Add custom domain"
+3. Enter: yourdomain.com
+4. Netlify gives you nameservers OR a CNAME record
+5. Add CNAME in your registrar:
+   Type:   CNAME
+   Name:   www
+   Value:  yoursite.netlify.app
+
+
+═══════════════════════════════════════════
+STEP 7: ENABLE HTTPS (SSL/TLS)
+═══════════════════════════════════════════
+
+─── Netlify/Vercel/Railway ───
+HTTPS is automatic and free! Nothing to do.
+
+─── AWS EC2 / DigitalOcean ───
+Use Let's Encrypt (free SSL):
+
+  1. Install Nginx: sudo apt install nginx
+  2. Install Certbot: sudo apt install certbot python3-certbot-nginx
+  3. Configure Nginx as reverse proxy:
+
+     # /etc/nginx/sites-available/marketplace
+     server {
+         server_name api.yourdomain.com;
+         location / {
+             proxy_pass http://localhost:8080;
+             proxy_set_header Host $host;
+             proxy_set_header X-Real-IP $remote_addr;
+         }
+     }
+
+  4. Enable site: sudo ln -s /etc/nginx/sites-available/marketplace /etc/nginx/sites-enabled/
+  5. Get SSL certificate: sudo certbot --nginx -d api.yourdomain.com
+  6. Certbot auto-renews! (check: sudo certbot renew --dry-run)
+
+
+═══════════════════════════════════════════
+STEP 8: RUN BACKEND AS A SERVICE (Linux)
+═══════════════════════════════════════════
+
+Create a systemd service so it starts automatically:
+
+  # Create file: /etc/systemd/system/marketplace.service
+  [Unit]
+  Description=Digital Marketplace Backend
+  After=network.target
+
+  [Service]
+  User=ubuntu
+  WorkingDirectory=/home/ubuntu
+  ExecStart=java -jar /home/ubuntu/digital-marketplace-1.0.0.jar
+  EnvironmentFile=/home/ubuntu/.env
+  Restart=always
+  RestartSec=10
+
+  [Install]
+  WantedBy=multi-user.target
+
+Enable and start:
+  sudo systemctl daemon-reload
+  sudo systemctl enable marketplace
+  sudo systemctl start marketplace
+  sudo systemctl status marketplace  # Check status
+
+
+═══════════════════════════════════════════
+STEP 9: SWITCH RAZORPAY TO LIVE MODE
+═══════════════════════════════════════════
+
+1. Complete Razorpay KYC (business verification):
+   - PAN card
+   - Bank account details
+   - Business registration (if applicable)
+   - Refund policy URL (required — add a refund.html page)
+   - Terms of service URL (required)
+
+2. Wait for KYC approval (usually 24-48 hours)
+
+3. Once approved:
+   - Dashboard → Settings → API Keys
+   - Switch to LIVE MODE (toggle at top)
+   - Generate LIVE keys (starts with rzp_live_)
+
+4. Update environment variables on your server:
+   RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxx
+   RAZORPAY_KEY_SECRET=your_live_secret
+
+5. Register the Razorpay webhook (IMPORTANT — backup payment delivery):
+   Razorpay Dashboard → Settings → Webhooks → Add New Webhook
+     URL:    https://yourdomain.com/api/payment/webhook
+     Events: payment.captured ✓ (tick this one)
+     Secret: same value as your RAZORPAY_KEY_SECRET
+
+   Why this matters: if a user's browser crashes after paying but before
+   the frontend calls /api/payment/verify, Razorpay will call your webhook
+   server-to-server to complete the purchase automatically.
+
+6. Restart the backend service
+
+7. Test with a real small payment (₹1) to verify
+
+8. Check that purchase confirmation emails are sending:
+   - Set MAIL_ENABLED=true and configure Gmail SMTP env vars
+   - Make a test purchase and check inbox
+
+
+═══════════════════════════════════════════
+STEP 10: PRODUCTION CHECKLIST
+═══════════════════════════════════════════
+
+Before going live, verify:
+  [ ] HTTPS enabled (Railway/Render = automatic)
+  [ ] Live Razorpay keys (rzp_live_*) configured
+  [ ] Razorpay webhook registered in dashboard
+  [ ] Strong JWT_SECRET set (64+ random characters)
+  [ ] CORS_ALLOWED_ORIGINS set to your actual domain
+  [ ] PRODUCTS_PATH set to a folder outside the JAR
+  [ ] LOG_LEVEL=INFO (not DEBUG)
+  [ ] Purchase confirmation emails working (optional but professional)
+  [ ] Admin password changed from default "admin123"
+  [ ] Refund policy + Terms of Service pages added (needed for Razorpay KYC)
+  [ ] "Digital Marketplace" brand name replaced everywhere
+  [ ] "admin@demo.com" support email updated on product.html
+  [ ] Chatbot placeholder URLs replaced with real ones
+  [ ] Footer copyright year updated
+  [ ] Test a real payment end-to-end before launch
+  [ ] Monitoring set up (UptimeRobot - free)
+  [ ] Contact/support email on website
+  [ ] Privacy Policy & Terms of Service pages
+  [ ] Razorpay webhook configured for failed payments
+
+
+═══════════════════════════════════════════
+ESTIMATED COSTS (Monthly)
+═══════════════════════════════════════════
+Domain (.com):          ₹700-1200/year  (~₹75/month)
+Backend (Railway):      Free or $5/month (~₹400)
+Frontend (Netlify):     Free
+Database (Neon/Supabase): Free tier available
+SSL Certificate:        Free (Let's Encrypt)
+Razorpay fees:          2% per transaction (no monthly fee)
+
+TOTAL: ~₹400-600/month for a production-ready app
+

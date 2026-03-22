@@ -1,0 +1,172 @@
+=============================================
+RAZORPAY SETUP GUIDE — Test Mode
+=============================================
+
+WHAT IS RAZORPAY?
+-----------------
+Razorpay is India's leading payment gateway.
+It supports UPI, Cards, Net Banking, Wallets, and EMI.
+We use TEST MODE so no real money is charged during development.
+
+
+STEP 1: CREATE A RAZORPAY ACCOUNT
+----------------------------------
+1. Go to: https://razorpay.com
+2. Click "Sign Up" in the top right
+3. Enter your business/personal details
+4. Verify your email address
+5. You'll be taken to the Razorpay Dashboard
+
+
+STEP 2: GET YOUR TEST API KEYS
+-------------------------------
+1. Login to Razorpay Dashboard: https://dashboard.razorpay.com/
+2. Click on "Settings" in the left sidebar
+3. Click on "API Keys" tab
+4. Make sure you are in TEST MODE
+   (toggle at top: "Test Mode" should be selected — shown in yellow)
+5. Click "Generate Test Key"
+6. You will see two values:
+   - Key ID:     rzp_test_XXXXXXXXXXXX   (starts with rzp_test_)
+   - Key Secret: XXXXXXXXXXXXXXXXXXXXXXXX
+
+IMPORTANT: Copy both values immediately.
+The Key Secret is shown only once!
+
+
+STEP 3: ADD KEYS TO THE PROJECT
+---------------------------------
+Open this file:
+  backend/src/main/resources/application.properties
+
+Find these two lines and replace with your actual keys:
+
+  razorpay.key.id=rzp_test_YOUR_KEY_ID_HERE
+  razorpay.key.secret=YOUR_KEY_SECRET_HERE
+
+Example (DO NOT use these — they are fake):
+  razorpay.key.id=rzp_test_abc123xyz456def
+  razorpay.key.secret=abcdefghijklmnopqrstuvwx
+
+Save the file. Restart the backend after changing.
+
+
+STEP 4: TEST A PAYMENT
+-----------------------
+Razorpay provides test card numbers for testing:
+
+Test UPI:
+  success@razorpay      (always succeeds)
+  failure@razorpay      (always fails)
+
+Test Cards:
+  Card Number:  4111 1111 1111 1111  (Visa)
+  Expiry:       Any future date (e.g. 12/30)
+  CVV:          Any 3 digits (e.g. 123)
+  OTP:          Enter any 6-digit OTP (e.g. 123456)
+
+Test Net Banking:
+  Select any bank → Use credentials: razorpay/razorpay
+
+
+STEP 5: VERIFY PAYMENT IN DASHBOARD
+-------------------------------------
+After a test payment:
+1. Go to Razorpay Dashboard → Transactions
+2. You should see your test transaction with "Captured" status
+3. Our backend also updates purchases.xlsx automatically
+
+
+HOW PAYMENT VERIFICATION WORKS
+--------------------------------
+When user pays:
+1. Razorpay sends 3 values to frontend:
+   - razorpay_order_id
+   - razorpay_payment_id
+   - razorpay_signature (HMAC-SHA256 hash)
+
+2. Our backend (PaymentService.java) recreates the hash:
+   payload = razorpay_order_id + "|" + razorpay_payment_id
+   expected_signature = HMAC-SHA256(payload, key_secret)
+
+3. If signatures match → payment is genuine → product unlocked
+
+
+SWITCHING TO LIVE MODE (for production)
+-----------------------------------------
+1. Complete Razorpay KYC verification
+2. Go to Dashboard → Settings → API Keys → Live Mode
+3. Generate Live Keys (starts with rzp_live_)
+4. Replace keys in application.properties:
+   razorpay.key.id=rzp_live_XXXXXXXXXXXX
+   razorpay.key.secret=YOUR_LIVE_SECRET
+5. NEVER commit live keys to Git!
+   Use environment variables instead (see deploy_future.txt)
+
+
+WHAT IS ALREADY INTEGRATED IN THIS PROJECT
+-------------------------------------------
+You do NOT need to write any payment code — it is all done.
+
+Backend (Java):
+  - PaymentService.java     → creates Razorpay orders, verifies HMAC-SHA256 signatures
+  - PaymentController.java  → exposes these REST endpoints:
+
+    POST /api/payment/create-order  → creates a Razorpay order before checkout
+    POST /api/payment/verify        → verifies payment signature & unlocks the product
+    POST /api/payment/webhook       → server-to-server webhook (handles browser crashes)
+    GET  /api/payment/purchases     → returns a user's completed purchases
+
+Frontend (JavaScript):
+  - payment.js → loads the Razorpay Checkout popup and handles the full payment flow
+                 (create order → open popup → verify → show download link)
+
+What happens when a user pays:
+  1. Frontend calls /create-order → backend creates order with Razorpay API
+  2. Razorpay popup opens — user pays
+  3. Frontend calls /verify → backend checks HMAC-SHA256 signature
+  4. On success → purchase is recorded in purchases.xlsx, download link is shown
+  5. If browser crashes at step 3 → webhook (/webhook) handles the delivery as backup
+
+
+DO YOU NEED ANYTHING OTHER THAN THE 2 KEYS?
+---------------------------------------------
+No. The only thing YOU need to do is provide your Razorpay API keys.
+Two keys are all that's required to go live:
+
+  Key ID:     rzp_test_XXXXXXXXXXXX   (or rzp_live_XXXXXXXXXXXX for production)
+  Key Secret: XXXXXXXXXXXXXXXXXXXXXXXX
+
+Set them via environment variables (recommended):
+  export RAZORPAY_KEY_ID=rzp_test_XXXXXXXXXXXX
+  export RAZORPAY_KEY_SECRET=your_secret_here
+
+Or set them directly in application.properties for local testing only:
+  razorpay.key.id=rzp_test_XXXXXXXXXXXX
+  razorpay.key.secret=your_secret_here
+
+⚠️  NEVER commit real live keys to Git.
+
+
+WEBHOOK SETUP (Optional but Strongly Recommended)
+---------------------------------------------------
+The webhook ensures that if a user's browser crashes after payment, they still
+receive the product (purchase is completed server-to-server).
+
+Setup steps:
+  1. Go to Razorpay Dashboard → Settings → Webhooks → Add New Webhook
+  2. URL:    https://yourdomain.com/api/payment/webhook
+  3. Event:  Select "payment.captured"
+  4. Secret: Use the same value as your RAZORPAY_KEY_SECRET
+  5. Save
+
+For local testing you can use ngrok to expose localhost:
+  ngrok http 9090
+  Then use the ngrok URL as the webhook URL.
+
+
+SUPPORT
+-------
+Razorpay Docs: https://razorpay.com/docs/
+Razorpay Support: https://razorpay.com/support/
+

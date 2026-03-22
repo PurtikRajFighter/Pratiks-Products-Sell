@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Marketplace — Buy Premium Digital Products</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛍️</text></svg>">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">🛍️ <span>Pratik's</span> Market</a>
+        <ul class="nav-links">
+            <li><a href="index.html" class="active">Products</a></li>
+            <li><a href="dashboard.html">My Dashboard</a></li>
+            <li id="nav-admin-link" class="hidden"><a href="admin.html">Admin</a></li>
+        </ul>
+        <div class="nav-user">
+            <!-- Shown when NOT logged in -->
+            <div id="nav-auth" class="d-flex gap-1">
+                <a href="login.html" class="btn btn-outline btn-sm">Login</a>
+                <a href="register.html" class="btn btn-primary btn-sm">Sign Up</a>
+            </div>
+            <!-- Shown when logged in -->
+            <div id="nav-user" class="d-flex align-center gap-2 hidden">
+                <span class="nav-user-name" id="nav-user-name"></span>
+                <button class="btn btn-outline btn-sm" onclick="Auth.logout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero">
+        <h1>Premium Digital Products<br>for Creators & Developers</h1>
+        <p>eBooks, AI tools, chatbots & more. Learn, grow, and build with our curated digital library.</p>
+        <div class="hero-actions">
+            <a href="#products" class="btn btn-primary btn-lg">🛍️ Browse Products</a>
+            <a href="register.html" class="btn btn-secondary btn-lg" id="hero-cta">Create Free Account</a>
+        </div>
+    </section>
+
+    <!-- FEATURES STRIP -->
+    <div style="background:var(--dark-card);border-top:1px solid rgba(108,71,255,0.1);border-bottom:1px solid rgba(108,71,255,0.1);">
+        <div class="section" style="padding:1.5rem 2rem;">
+            <div style="display:flex;justify-content:center;gap:3rem;flex-wrap:wrap;">
+                <div style="text-align:center">
+                    <div style="font-size:1.5rem">🔒</div>
+                    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem">Secure Payments</div>
+                </div>
+                <div style="text-align:center">
+                    <div style="font-size:1.5rem">⚡</div>
+                    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem">Instant Access</div>
+                </div>
+                <div style="text-align:center">
+                    <div style="font-size:1.5rem">📱</div>
+                    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem">Works Everywhere</div>
+                </div>
+                <div style="text-align:center">
+                    <div style="font-size:1.5rem">💳</div>
+                    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem">Razorpay Secured</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRODUCTS SECTION -->
+    <main id="products">
+        <div class="section">
+            <div class="d-flex justify-between align-center mb-2" style="flex-wrap:wrap;gap:1rem">
+                <div>
+                    <h2 class="section-title">All Products</h2>
+                    <p class="section-subtitle">Hand-picked digital resources to accelerate your growth</p>
+                </div>
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-outline btn-sm" onclick="filterProducts('all')" id="filter-all">All</button>
+                    <button class="btn btn-outline btn-sm" onclick="filterProducts('PDF')" id="filter-pdf">PDFs</button>
+                    <button class="btn btn-outline btn-sm" onclick="filterProducts('CHATBOT')" id="filter-chatbot">Chatbots</button>
+                </div>
+            </div>
+
+            <div class="products-grid" id="products-grid">
+                <!-- Products loaded by JS -->
+            </div>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <p>© 2024 Pratik's Digital Marketplace &nbsp;•&nbsp;
+           Built with ❤️ using Java Spring Boot &amp; Apache POI &nbsp;•&nbsp;
+           Payments secured by <a href="https://razorpay.com" target="_blank">Razorpay</a>
+        </p>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script>
+        // Initialize page
+        updateNavbar();
+
+        // Hide "Create Account" CTA if already logged in
+        if (Auth.isLoggedIn()) {
+            const cta = document.getElementById('hero-cta');
+            if (cta) {
+                cta.textContent = 'Go to Dashboard';
+                cta.href = 'dashboard.html';
+            }
+        }
+
+        // Load all products
+        loadProducts('products-grid');
+
+        // Cache all products for filtering
+        let allProducts = [];
+        let purchasedIds = [];
+
+        async function initProducts() {
+            allProducts = await fetchProducts();
+            purchasedIds = await getPurchasedProductIds();
+        }
+        initProducts();
+
+        // Filter products by type
+        function filterProducts(type) {
+            const grid = document.getElementById('products-grid');
+            const filtered = type === 'all'
+                ? allProducts
+                : allProducts.filter(p => p.type === type.toUpperCase());
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state" style="grid-column:1/-1">
+                        <div class="empty-state-icon">🔍</div>
+                        <h3>No ${type} Products</h3>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => renderProductCard(p, purchasedIds.includes(p.id))).join('');
+
+            // Update active filter button
+            ['all', 'pdf', 'chatbot'].forEach(f => {
+                document.getElementById('filter-' + f).classList.remove('btn-primary');
+                document.getElementById('filter-' + f).classList.add('btn-outline');
+            });
+            document.getElementById('filter-' + type.toLowerCase()).classList.add('btn-primary');
+            document.getElementById('filter-' + type.toLowerCase()).classList.remove('btn-outline');
+        }
+    </script>
+</body>
+</html>
+
